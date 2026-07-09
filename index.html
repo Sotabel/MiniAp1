@@ -1,0 +1,1439 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050712">
+  <title>Extend VPN Mini App</title>
+  <style>
+:root {
+  color-scheme: dark;
+  --bg: #050712;
+  --panel: rgba(12, 17, 35, 0.74);
+  --panel-strong: rgba(17, 24, 48, 0.9);
+  --line: rgba(180, 205, 255, 0.15);
+  --line-strong: rgba(180, 205, 255, 0.3);
+  --text: #f6f8ff;
+  --muted: rgba(235, 241, 255, 0.68);
+  --faint: rgba(235, 241, 255, 0.4);
+  --cyan: #56d9d3;
+  --blue: #4f7cff;
+  --violet: #8f6bff;
+  --green: #3ee78f;
+  --amber: #f2b84b;
+  --red: #ff6078;
+  --radius: 8px;
+  --shadow: 0 18px 60px rgba(0, 0, 0, 0.38);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background: #030511;
+  color: var(--text);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+#space-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+}
+
+.app-shell {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(100vw, 460px);
+  border-inline: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(5, 7, 18, 0.82), rgba(5, 7, 18, 0.52));
+  backdrop-filter: blur(18px);
+  box-shadow: var(--shadow);
+}
+
+.topbar {
+  height: calc(62px + env(safe-area-inset-top));
+  padding: calc(12px + env(safe-area-inset-top)) 16px 10px;
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 0;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 14px;
+}
+
+.brand-mark {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 18px rgba(62, 231, 143, 0.8);
+}
+
+.icon-button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+
+.icon-button.ghost {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.icon-button.close {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+}
+
+.icon-button svg,
+.primary-action svg,
+.secondary-action svg,
+.support-button svg,
+.nav-item svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.screen {
+  position: absolute;
+  inset: calc(62px + env(safe-area-inset-top)) 0 calc(76px + env(safe-area-inset-bottom));
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(10px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.screen.active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.scroll {
+  height: 100%;
+  overflow: auto;
+  padding: 4px 14px 20px;
+  scrollbar-width: none;
+}
+
+.scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.balance-panel,
+.payment-hero,
+.install-hero,
+.profile-card,
+.atlas-panel,
+.card,
+.ref-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.balance-panel {
+  padding: 22px 18px 18px;
+  text-align: center;
+  background:
+    linear-gradient(135deg, rgba(79, 124, 255, 0.18), rgba(86, 217, 211, 0.08)),
+    var(--panel);
+}
+
+.status-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid rgba(62, 231, 143, 0.32);
+  border-radius: 999px;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 14px currentColor;
+}
+
+.balance-label {
+  margin-top: 18px;
+  color: var(--faint);
+  font-size: 11px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+
+.balance-value {
+  margin-top: 4px;
+  font-size: 72px;
+  line-height: 0.95;
+  font-weight: 200;
+  letter-spacing: 0;
+}
+
+.balance-value span:last-child {
+  font-size: 42px;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+.balance-meta {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.quick-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0;
+  min-width: 0;
+}
+
+.primary-action,
+.secondary-action,
+.text-button,
+.copy-button,
+.support-button,
+.method-button,
+.platform-tab {
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 12px;
+  min-height: 44px;
+  transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.primary-action:active,
+.secondary-action:active,
+.copy-button:active,
+.support-button:active,
+.method-button:active,
+.platform-tab:active {
+  transform: scale(0.98);
+}
+
+.primary-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-color: rgba(79, 124, 255, 0.46);
+  background: linear-gradient(135deg, rgba(79, 124, 255, 0.7), rgba(143, 107, 255, 0.55));
+  font-weight: 800;
+  box-shadow: 0 10px 30px rgba(79, 124, 255, 0.2);
+}
+
+.primary-action span,
+.secondary-action span,
+.nav-item span {
+  min-width: 0;
+}
+
+.primary-action.green {
+  border-color: rgba(62, 231, 143, 0.38);
+  background: linear-gradient(135deg, rgba(25, 161, 91, 0.72), rgba(62, 231, 143, 0.52));
+  box-shadow: 0 10px 30px rgba(62, 231, 143, 0.16);
+}
+
+.primary-action.full {
+  width: 100%;
+}
+
+.secondary-action,
+.text-button {
+  background: rgba(255, 255, 255, 0.045);
+  padding: 10px 13px;
+  font-weight: 700;
+}
+
+.secondary-action.small {
+  min-height: 36px;
+  padding: 8px 12px;
+}
+
+.text-button {
+  min-height: 34px;
+  border-radius: 10px;
+  color: var(--cyan);
+}
+
+.card,
+.ref-card {
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.card.compact {
+  padding-bottom: 12px;
+}
+
+.card-head,
+.atlas-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.eyebrow {
+  margin: 0 0 5px;
+  color: var(--cyan);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: 0;
+}
+
+h2 {
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+h3 {
+  font-size: 20px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+
+.pill.success {
+  color: var(--green);
+  border-color: rgba(62, 231, 143, 0.34);
+  background: rgba(62, 231, 143, 0.08);
+}
+
+.toggle-list {
+  display: grid;
+  gap: 8px;
+}
+
+.toggle-row {
+  display: grid;
+  grid-template-columns: 1fr 52px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.toggle-row span {
+  display: grid;
+  gap: 2px;
+}
+
+.toggle-row b {
+  font-size: 14px;
+}
+
+.toggle-row small {
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.toggle-row input {
+  position: absolute;
+  opacity: 0;
+}
+
+.toggle-row i {
+  position: relative;
+  width: 52px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background 160ms ease;
+}
+
+.toggle-row i::after {
+  content: "";
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms ease;
+}
+
+.toggle-row input:checked + i {
+  background: var(--green);
+}
+
+.toggle-row input:checked + i::after {
+  transform: translateX(22px);
+}
+
+.server-preview {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+#globe-preview {
+  width: 150px;
+  height: 150px;
+}
+
+.server-copy {
+  min-width: 0;
+}
+
+.country-code {
+  display: inline-flex;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--cyan);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.server-copy h3 {
+  margin-top: 10px;
+}
+
+.server-copy p {
+  margin: 5px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.ref-card {
+  text-align: center;
+  background:
+    linear-gradient(135deg, rgba(62, 231, 143, 0.11), rgba(86, 217, 211, 0.05)),
+    var(--panel);
+}
+
+.ref-bonus {
+  color: var(--green);
+  font-size: 50px;
+  font-weight: 950;
+  line-height: 1;
+}
+
+.ref-bonus span {
+  font-size: 31px;
+}
+
+.ref-card h2 {
+  margin-top: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-size: 13px;
+}
+
+.ref-card p {
+  max-width: 300px;
+  margin: 8px auto 14px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.copy-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.copy-row input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--muted);
+  padding: 0 12px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+}
+
+.copy-button {
+  min-height: 42px;
+  padding: 0 12px;
+  background: rgba(79, 124, 255, 0.16);
+  color: #b9c8ff;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ref-stats,
+.profile-stats {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ref-stats b,
+.profile-stats b {
+  color: var(--text);
+}
+
+.atlas-panel {
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.globe-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 330px;
+}
+
+#globe-canvas {
+  width: min(100%, 320px);
+  max-width: 320px;
+  aspect-ratio: 1;
+  touch-action: none;
+  cursor: grab;
+}
+
+#globe-canvas:active {
+  cursor: grabbing;
+}
+
+.globe-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--faint);
+  background: rgba(0, 0, 0, 0.24);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.detail-grid div {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.detail-grid dt {
+  color: var(--faint);
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+
+.detail-grid dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.green-text {
+  color: var(--green) !important;
+}
+
+.server-list {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.server-item {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.server-item.active {
+  border-color: rgba(86, 217, 211, 0.5);
+  background: rgba(86, 217, 211, 0.08);
+}
+
+.server-badge {
+  width: 48px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cyan);
+  font-weight: 950;
+  letter-spacing: 0.06em;
+}
+
+.server-item h3 {
+  font-size: 15px;
+}
+
+.server-item p {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.server-ping {
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.payment-hero,
+.install-hero {
+  padding: 18px 16px;
+  margin-bottom: 12px;
+}
+
+.payment-hero p:last-child,
+.install-hero p:last-child {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.plan-card {
+  min-height: 138px;
+  padding: 14px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+}
+
+.plan-card.active {
+  border-color: rgba(79, 124, 255, 0.62);
+  background: linear-gradient(180deg, rgba(79, 124, 255, 0.16), rgba(255, 255, 255, 0.035));
+}
+
+.plan-card small {
+  color: var(--faint);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 9px;
+  font-weight: 900;
+}
+
+.plan-card b {
+  display: block;
+  margin-top: 10px;
+  font-size: 28px;
+}
+
+.plan-card span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.method-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.method-button {
+  min-height: 46px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.method-button.active {
+  border-color: rgba(86, 217, 211, 0.54);
+  color: var(--text);
+  background: rgba(86, 217, 211, 0.1);
+}
+
+.checkout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 14px;
+  color: var(--muted);
+}
+
+.checkout-row b {
+  color: var(--text);
+  font-size: 22px;
+}
+
+.platform-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 10px;
+  margin-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.platform-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.platform-tab {
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--muted);
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.platform-tab.active {
+  color: var(--text);
+  border-color: rgba(79, 124, 255, 0.52);
+  background: rgba(79, 124, 255, 0.15);
+}
+
+.install-copy {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+
+.app-list {
+  display: grid;
+  gap: 8px;
+}
+
+.app-row {
+  display: grid;
+  grid-template-columns: 42px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.app-mark {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(79, 124, 255, 0.36), rgba(86, 217, 211, 0.12));
+  color: var(--text);
+  font-weight: 950;
+}
+
+.app-info h3 {
+  font-size: 14px;
+}
+
+.app-info p {
+  margin-top: 2px;
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.app-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.store-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--cyan);
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.install-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.profile-card {
+  padding: 22px 16px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.avatar {
+  width: 78px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--blue), var(--violet), var(--cyan));
+  font-size: 28px;
+  font-weight: 950;
+}
+
+.profile-card p {
+  margin-top: 5px;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.history-list {
+  display: grid;
+  gap: 8px;
+}
+
+.history-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.history-item b {
+  display: block;
+  font-size: 13px;
+}
+
+.history-item small {
+  color: var(--faint);
+}
+
+.history-amount {
+  color: var(--green);
+  font-weight: 900;
+}
+
+.support-button {
+  width: 100%;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, rgba(86, 217, 211, 0.15), rgba(79, 124, 255, 0.14));
+  font-weight: 850;
+}
+
+.bottom-nav {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(76px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(5, 7, 18, 0.86);
+  backdrop-filter: blur(16px);
+}
+
+.nav-item {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--faint);
+}
+
+.nav-item.active {
+  color: var(--cyan);
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.nav-item svg {
+  width: 21px;
+  height: 21px;
+}
+
+.nav-item span {
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.toast {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 18px);
+  opacity: 0;
+  pointer-events: none;
+  padding: 11px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(7, 12, 29, 0.94);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  transition: opacity 180ms ease, transform 180ms ease;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.modal {
+  position: fixed;
+  z-index: 6;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(5px);
+}
+
+.modal.open {
+  display: flex;
+}
+
+.modal-sheet {
+  position: relative;
+  width: min(100%, 420px);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel-strong);
+  box-shadow: var(--shadow);
+  padding: 22px;
+}
+
+.modal-sheet h2 {
+  padding-right: 44px;
+  margin-bottom: 10px;
+}
+
+.modal-sheet p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.qr-box {
+  width: 210px;
+  height: 210px;
+  display: grid;
+  place-items: center;
+  margin: 16px auto 0;
+  border-radius: var(--radius);
+  background: #fff;
+  color: #111;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  text-align: center;
+  padding: 18px;
+}
+
+@media (min-width: 920px) {
+  body {
+    display: grid;
+    place-items: center;
+  }
+
+  .app-shell {
+    top: 28px;
+    bottom: 28px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    height: calc(100vh - 56px);
+    max-height: 920px;
+    border-radius: 28px;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 390px) {
+  .balance-value {
+    font-size: 62px;
+  }
+
+  .server-preview {
+    grid-template-columns: 112px 1fr;
+    gap: 10px;
+  }
+
+  #globe-preview {
+    width: 112px;
+    height: 112px;
+  }
+
+  .primary-action {
+    gap: 6px;
+    padding-inline: 9px;
+    font-size: 14px;
+  }
+
+  .primary-action svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .copy-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .copy-row input,
+  .copy-button {
+    width: 100%;
+  }
+
+  .plan-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .method-grid,
+  .install-actions,
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    scroll-behavior: auto !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+  </style>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <canvas id="space-canvas" aria-hidden="true"></canvas>
+
+  <main class="app-shell" id="app">
+    <header class="topbar">
+      <button class="icon-button ghost" data-action="back" aria-label="Назад" title="Назад">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="brand">
+        <span class="brand-mark"></span>
+        <span>Extend VPN</span>
+      </div>
+      <button class="icon-button ghost" data-screen-target="profile" aria-label="Профиль" title="Профиль">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.4-7 8-7s8 2.8 8 7"/></svg>
+      </button>
+    </header>
+
+    <section class="screen active" id="home" data-title="Extend VPN">
+      <div class="scroll">
+        <section class="balance-panel">
+          <div class="status-row">
+            <span class="status-dot"></span>
+            <span id="connection-label">VPN подключен</span>
+          </div>
+          <div class="balance-label">Баланс</div>
+          <div class="balance-value"><span id="balance-value">0</span><span>₽</span></div>
+          <div class="balance-meta" id="subscription-meta">Подписка активна до загрузки данных</div>
+        </section>
+
+        <section class="quick-grid" aria-label="Быстрые действия">
+          <button class="primary-action" data-screen-target="payments">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>
+            <span>Продлить</span>
+          </button>
+          <button class="primary-action green" data-screen-target="install">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+            <span>Подключить</span>
+          </button>
+        </section>
+
+        <section class="card compact">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Режимы</p>
+              <h2>Доступ</h2>
+            </div>
+            <span class="pill success">VLESS</span>
+          </div>
+          <div class="toggle-list">
+            <label class="toggle-row">
+              <span>
+                <b>VPN</b>
+                <small id="vpn-status">активен</small>
+              </span>
+              <input id="vpn-toggle" type="checkbox" checked>
+              <i></i>
+            </label>
+            <label class="toggle-row">
+              <span>
+                <b>Белый интернет</b>
+                <small id="white-status">выключен</small>
+              </span>
+              <input id="white-toggle" type="checkbox">
+              <i></i>
+            </label>
+          </div>
+        </section>
+
+        <section class="card" id="home-server-card">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Атлас</p>
+              <h2>Ближайший сервер</h2>
+            </div>
+            <button class="text-button" data-screen-target="servers">Все</button>
+          </div>
+          <div class="server-preview">
+            <canvas id="globe-preview" width="180" height="180"></canvas>
+            <div class="server-copy">
+              <span class="country-code" id="home-server-code">NL</span>
+              <h3 id="home-server-name">Амстердам</h3>
+              <p id="home-server-meta">Нидерланды · 18 ms · нагрузка 31%</p>
+              <button class="secondary-action" data-screen-target="servers">Выбрать узел</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="ref-card">
+          <div class="ref-bonus">+50<span>₽</span></div>
+          <h2>За друга</h2>
+          <p>Бонус начисляется на баланс после первой оплаты приглашенного пользователя.</p>
+          <div class="copy-row">
+            <input id="ref-link" readonly>
+            <button class="copy-button" data-copy-ref>Копировать</button>
+          </div>
+          <div class="ref-stats">
+            <span><b id="ref-count">0</b> друзей</span>
+            <span><b id="ref-earned">0 ₽</b> начислено</span>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="screen" id="servers" data-title="Серверы">
+      <div class="scroll">
+        <section class="atlas-panel">
+          <div class="atlas-head">
+            <div>
+              <p class="eyebrow">Глобус</p>
+              <h1>Выбор локации</h1>
+            </div>
+            <button class="secondary-action small" id="speed-test">Тест</button>
+          </div>
+          <div class="globe-stage">
+            <canvas id="globe-canvas" width="320" height="320"></canvas>
+            <div class="globe-hint">точки кликабельны</div>
+          </div>
+        </section>
+
+        <section class="card selected-server" id="server-detail">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Подключение</p>
+              <h2 id="selected-server-title">Амстердам</h2>
+            </div>
+            <span class="pill success" id="selected-server-ping">18 ms</span>
+          </div>
+          <dl class="detail-grid">
+            <div><dt>Страна</dt><dd id="selected-server-country">Нидерланды</dd></div>
+            <div><dt>Нагрузка</dt><dd id="selected-server-load">31%</dd></div>
+            <div><dt>Протокол</dt><dd>VLESS Reality</dd></div>
+            <div><dt>Статус</dt><dd class="green-text">online</dd></div>
+          </dl>
+          <button class="primary-action full" id="connect-server">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7L9 18l-5-5"/></svg>
+            <span>Подключить сервер</span>
+          </button>
+        </section>
+
+        <section class="server-list" id="server-list" aria-label="Список серверов"></section>
+      </div>
+    </section>
+
+    <section class="screen" id="payments" data-title="Оплата">
+      <div class="scroll">
+        <section class="payment-hero">
+          <p class="eyebrow">Продление</p>
+          <h1>Выберите тариф</h1>
+          <p>После подключения платежного API кнопка будет создавать реальный счет и открывать оплату внутри Telegram или браузера.</p>
+        </section>
+
+        <section class="plan-grid" id="plan-grid" aria-label="Тарифы"></section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Метод</p>
+              <h2>Оплата</h2>
+            </div>
+            <span class="pill" id="pay-provider-pill">Platega</span>
+          </div>
+          <div class="method-grid" id="method-grid" aria-label="Способы оплаты"></div>
+          <div class="checkout-row">
+            <span>Итого</span>
+            <b id="checkout-total">200 ₽</b>
+          </div>
+          <button class="primary-action full" id="pay-button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg>
+            <span>Оплатить</span>
+          </button>
+        </section>
+      </div>
+    </section>
+
+    <section class="screen" id="install" data-title="Установка">
+      <div class="scroll">
+        <section class="install-hero">
+          <p class="eyebrow">Приложение</p>
+          <h1>Скачать и добавить подписку</h1>
+          <p>Блок собран по наработке из страницы подписки: клиенты, ссылки, добавление подписки и QR/копирование.</p>
+        </section>
+
+        <section class="platform-tabs" id="platform-tabs" aria-label="Платформы"></section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Клиенты</p>
+              <h2 id="install-title">Android</h2>
+            </div>
+            <span class="pill" id="install-protocol">Xray</span>
+          </div>
+          <div class="install-copy" id="install-copy"></div>
+          <div class="app-list" id="app-list"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Подписка</p>
+              <h2>Добавить конфиг</h2>
+            </div>
+          </div>
+          <div class="copy-row">
+            <input id="sub-link" readonly value="https://vpn.example.com/sub/demo-user">
+            <button class="copy-button" data-copy-sub>Копировать</button>
+          </div>
+          <div class="install-actions">
+            <button class="secondary-action" id="open-sub-link">Открыть в Happ</button>
+            <button class="secondary-action" id="show-qr">QR-код</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="screen" id="profile" data-title="Профиль">
+      <div class="scroll">
+        <section class="profile-card">
+          <div class="avatar" id="avatar">U</div>
+          <h1 id="profile-name">Пользователь</h1>
+          <p id="profile-id">Telegram ID ожидает авторизацию</p>
+          <div class="profile-stats">
+            <span><b id="profile-days">21</b> дней</span>
+            <span><b id="profile-devices">0 / 5</b> устройств</span>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Подписка</p>
+              <h2>VPN Premium</h2>
+            </div>
+            <span class="pill success">Активна</span>
+          </div>
+          <dl class="detail-grid">
+            <div><dt>ID</dt><dd id="subscription-id">#728184757</dd></div>
+            <div><dt>Трафик</dt><dd>Безлимит</dd></div>
+            <div><dt>Истекает</dt><dd id="profile-expire">через 21 день</dd></div>
+            <div><dt>Сервер</dt><dd id="profile-server">Амстердам</dd></div>
+          </dl>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">История</p>
+              <h2>Операции</h2>
+            </div>
+          </div>
+          <div class="history-list" id="history-list"></div>
+        </section>
+
+        <button class="support-button" id="support-button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
+          <span>Поддержка в Telegram</span>
+        </button>
+      </div>
+    </section>
+
+    <nav class="bottom-nav" aria-label="Навигация">
+      <button class="nav-item active" data-screen-target="home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+        <span>Главная</span>
+      </button>
+      <button class="nav-item" data-screen-target="servers">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c3 3 4 6 4 10s-1 7-4 10M12 2c-3 3-4 6-4 10s1 7 4 10"/></svg>
+        <span>Серверы</span>
+      </button>
+      <button class="nav-item" data-screen-target="payments">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg>
+        <span>Оплата</span>
+      </button>
+      <button class="nav-item" data-screen-target="install">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+        <span>Установка</span>
+      </button>
+    </nav>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal" id="modal" aria-hidden="true">
+    <div class="modal-sheet">
+      <button class="icon-button close" id="modal-close" aria-label="Закрыть" title="Закрыть">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+  <script src="./app.js?v=20260709-nasa"></script>
+</body>
+</html>
